@@ -1,4 +1,4 @@
-import * as Y from "yjs";
+import type * as Y from "yjs";
 
 /**
  * The board lives in two top-level Yjs maps, each keyed by entity id. Every
