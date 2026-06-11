@@ -57,7 +57,9 @@ export function createSyncServer(persistence: DocPersistence): SyncServer {
     res.end();
   });
 
-  const wss = new WebSocketServer({ noServer: true });
+  // Board sync frames are tiny (bytes to a few KB); ws's default cap is 100 MiB,
+  // which lets a single client exhaust server memory. 1 MiB is generous headroom.
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 });
   httpServer.on("upgrade", (req, socket, head) => {
     const name = roomNameFromUrl(req.url);
     if (!name) {
@@ -88,6 +90,11 @@ export function createSyncServer(persistence: DocPersistence): SyncServer {
     conn.on("close", () => {
       closed = true;
       if (room) leave(name, room, conn);
+    });
+    // Without a listener, a websocket error (e.g. an oversized or malformed
+    // frame) is an uncaught exception that brings the whole process down.
+    conn.on("error", (error) => {
+      console.error(`[server] connection error in room "${name}":`, error.message);
     });
 
     joinRoom(name)

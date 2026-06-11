@@ -179,6 +179,18 @@ describe("sync server", () => {
     await server.close();
   });
 
+  it("closes connections that send oversized frames", async () => {
+    const server = createSyncServer(new MemoryDocPersistence());
+    const port = await server.listen(0);
+
+    const a = connect(port, "bigframe111");
+    await whenOpen(a.ws);
+    a.ws.send(new Uint8Array(2 * 1024 * 1024)); // 2 MiB > the 1 MiB cap
+
+    await new Promise<void>((resolve) => a.ws.once("close", () => resolve()));
+    await server.close();
+  });
+
   it("rejects an upgrade with an invalid room id", async () => {
     const server = createSyncServer(new MemoryDocPersistence());
     const port = await server.listen(0);
