@@ -4,13 +4,22 @@ import WebSocket from "ws";
 import * as encoding from "lib0/encoding";
 import * as decoding from "lib0/decoding";
 import { readSyncMessage, writeSyncStep1, writeUpdate } from "y-protocols/sync";
+import {
+  Awareness,
+  applyAwarenessUpdate,
+  encodeAwarenessUpdate,
+} from "y-protocols/awareness";
 import { createSyncServer } from "./server";
 import { MemoryDocPersistence } from "./persistence/memory";
-import { MESSAGE_SYNC } from "./protocol";
+import { MESSAGE_AWARENESS, MESSAGE_SYNC } from "./protocol";
 
 /** A minimal y-websocket client: enough sync protocol to drive the server. */
-function connect(port: number, room: string): { doc: Y.Doc; ws: WebSocket } {
+function connect(
+  port: number,
+  room: string,
+): { doc: Y.Doc; ws: WebSocket; awareness: Awareness } {
   const doc = new Y.Doc();
+  const awareness = new Awareness(doc);
   const ws = new WebSocket(`ws://localhost:${port}/${room}`);
   ws.binaryType = "arraybuffer";
 
@@ -23,11 +32,15 @@ function connect(port: number, room: string): { doc: Y.Doc; ws: WebSocket } {
 
   ws.on("message", (data: ArrayBuffer) => {
     const decoder = decoding.createDecoder(new Uint8Array(data));
-    if (decoding.readVarUint(decoder) !== MESSAGE_SYNC) return;
-    const encoder = encoding.createEncoder();
-    encoding.writeVarUint(encoder, MESSAGE_SYNC);
-    readSyncMessage(decoder, encoder, doc, ws);
-    if (encoding.length(encoder) > 1) ws.send(encoding.toUint8Array(encoder));
+    const type = decoding.readVarUint(decoder);
+    if (type === MESSAGE_SYNC) {
+      const encoder = encoding.createEncoder();
+      encoding.writeVarUint(encoder, MESSAGE_SYNC);
+      readSyncMessage(decoder, encoder, doc, ws);
+      if (encoding.length(encoder) > 1) ws.send(encoding.toUint8Array(encoder));
+    } else if (type === MESSAGE_AWARENESS) {
+      applyAwarenessUpdate(awareness, decoding.readVarUint8Array(decoder), ws);
+    }
   });
 
   doc.on("update", (update: Uint8Array, origin: unknown) => {
@@ -38,7 +51,28 @@ function connect(port: number, room: string): { doc: Y.Doc; ws: WebSocket } {
     ws.send(encoding.toUint8Array(encoder));
   });
 
-  return { doc, ws };
+  // Broadcast locally-originated awareness changes, like y-websocket does.
+  awareness.on(
+    "update",
+    ({ added, updated, removed }: AwarenessChange, origin: unknown) => {
+      if (origin === ws || ws.readyState !== WebSocket.OPEN) return;
+      const encoder = encoding.createEncoder();
+      encoding.writeVarUint(encoder, MESSAGE_AWARENESS);
+      encoding.writeVarUint8Array(
+        encoder,
+        encodeAwarenessUpdate(awareness, [...added, ...updated, ...removed]),
+      );
+      ws.send(encoding.toUint8Array(encoder));
+    },
+  );
+
+  return { doc, ws, awareness };
+}
+
+interface AwarenessChange {
+  added: number[];
+  updated: number[];
+  removed: number[];
 }
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -176,6 +210,31 @@ describe("sync server", () => {
     );
 
     second.ws.close();
+    await server.close();
+  });
+
+  it("relays presence between clients and clears it on disconnect", async () => {
+    const server = createSyncServer(new MemoryDocPersistence());
+    const port = await server.listen(0);
+
+    const a = connect(port, "awareroom11");
+    const b = connect(port, "awareroom11");
+    await Promise.all([whenOpen(a.ws), whenOpen(b.ws)]);
+    await delay(50);
+
+    a.awareness.setLocalStateField("user", { name: "Alice", color: "#ef4444" });
+    await waitFor(() => {
+      const state = b.awareness.getStates().get(a.awareness.clientID) as
+        | { user?: { name?: string } }
+        | undefined;
+      return state?.user?.name === "Alice";
+    });
+
+    // A leaving must clear their presence for everyone else.
+    a.ws.close();
+    await waitFor(() => !b.awareness.getStates().has(a.awareness.clientID));
+
+    b.ws.close();
     await server.close();
   });
 
