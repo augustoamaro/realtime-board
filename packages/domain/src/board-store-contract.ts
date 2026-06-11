@@ -145,6 +145,18 @@ export function boardStoreContract(makeStore: () => BoardStore): void {
       expect(listener).toHaveBeenCalledTimes(1);
     });
 
+    it("notifies exactly once for an operation spanning columns and cards", () => {
+      const store = makeStore();
+      const col = store.addColumn("Doomed");
+      store.addCard({ columnId: col, text: "x" });
+      store.addCard({ columnId: col, text: "y" });
+      const listener = vi.fn();
+      const off = store.subscribe(listener);
+      store.removeColumn(col); // touches the column AND its two cards
+      expect(listener).toHaveBeenCalledTimes(1);
+      off();
+    });
+
     it("ignores operations on unknown ids without throwing", () => {
       const store = makeStore();
       expect(() => store.renameColumn("nope", "x")).not.toThrow();

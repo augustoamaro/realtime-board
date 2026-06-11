@@ -31,12 +31,13 @@ export class YjsBoardStore implements BoardStore {
     this.columns = columnsMap(doc);
     this.cards = cardsMap(doc);
     this.rebuild();
-    const onChange = (): void => {
+    // One doc-level listener instead of observing each map: Yjs fires "update"
+    // once per transaction, so an operation spanning both maps (e.g. removing
+    // a column and its cards) rebuilds and notifies exactly once.
+    doc.on("update", () => {
       this.rebuild();
       for (const listener of this.listeners) listener();
-    };
-    this.columns.observeDeep(onChange);
-    this.cards.observeDeep(onChange);
+    });
   }
 
   getSnapshot(): Board {
