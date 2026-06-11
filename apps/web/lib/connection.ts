@@ -9,8 +9,8 @@ export type ConnectionStatus = "connecting" | "online" | "offline";
 
 export interface BoardConnection {
   readonly store: BoardStore;
-  readonly doc: Y.Doc;
-  readonly provider: WebsocketProvider;
+  /** Presence channel — the only provider internals consumers may touch. */
+  readonly awareness: WebsocketProvider["awareness"];
   getStatus(): ConnectionStatus;
   subscribeStatus(listener: () => void): () => void;
   destroy(): void;
@@ -66,8 +66,7 @@ export function createBoardConnection(roomId: string): BoardConnection {
 
   return {
     store,
-    doc,
-    provider,
+    awareness: provider.awareness,
     getStatus: () => status,
     subscribeStatus: (listener) => {
       statusListeners.add(listener);

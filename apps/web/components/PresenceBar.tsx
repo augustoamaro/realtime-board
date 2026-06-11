@@ -1,6 +1,6 @@
 "use client";
 
-import { usePresence } from "@/lib/presence";
+import { useRoster } from "@/lib/presence";
 
 function initials(name: string): string {
   return name
@@ -12,7 +12,9 @@ function initials(name: string): string {
 }
 
 export function PresenceBar() {
-  const { remote } = usePresence();
+  // Roster snapshot is reference-stable across cursor moves, so this bar
+  // re-renders only when someone joins or leaves.
+  const remote = useRoster();
   if (remote.length === 0) return null;
 
   return (

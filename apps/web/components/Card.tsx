@@ -1,15 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { Card as CardModel } from "@board/domain";
 import { useBoardStore } from "@/lib/board-context";
-import { usePresence } from "@/lib/presence";
+import { useCardEditor, usePresenceActions } from "@/lib/presence";
 
-export function Card({ card }: { card: CardModel }) {
+function CardImpl({ card }: { card: CardModel }) {
   const store = useBoardStore();
-  const { editorOf, setEditing: announceEditing } = usePresence();
+  const { setEditing: announceEditing } = usePresenceActions();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(card.text);
 
@@ -19,7 +19,8 @@ export function Card({ card }: { card: CardModel }) {
       data: { type: "card", columnId: card.columnId },
     });
 
-  const remoteEditor = editorOf(card.id);
+  // Subscribes per-card: re-renders only when THIS card's editor changes.
+  const remoteEditor = useCardEditor(card.id);
 
   const startEditing = () => {
     setDraft(card.text);
@@ -121,3 +122,17 @@ export function Card({ card }: { card: CardModel }) {
     </article>
   );
 }
+
+/**
+ * Board snapshots are rebuilt immutably on every change, so prop references
+ * are always fresh; compare by value so editing one card doesn't re-render
+ * every other card.
+ */
+export const Card = memo(
+  CardImpl,
+  (prev, next) =>
+    prev.card.id === next.card.id &&
+    prev.card.text === next.card.text &&
+    prev.card.columnId === next.card.columnId &&
+    prev.card.order === next.card.order,
+);

@@ -2,48 +2,22 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { parsePresence, type CursorPosition, type Presence } from "@board/protocol";
+import type { CursorPosition, Presence } from "@board/protocol";
 import type { BoardConnection } from "./connection";
+import { PresenceStore } from "./presence-store";
 
-type Awareness = BoardConnection["provider"]["awareness"];
+const PresenceContext = createContext<PresenceStore | null>(null);
 
-interface PresenceApi {
-  /** Everyone else currently in the room. */
-  remote: Presence[];
-  /** The remote user currently editing a card, if any. */
-  editorOf: (cardId: string) => Presence | undefined;
-  /** Announce (or clear) which card this user is editing. */
-  setEditing: (cardId: string | null) => void;
-  /** Announce (or clear) this user's cursor position in board coordinates. */
-  setCursor: (position: CursorPosition | null) => void;
-}
-
-const NOOP: PresenceApi = {
-  remote: [],
-  editorOf: () => undefined,
-  setEditing: () => {},
-  setCursor: () => {},
-};
-
-const PresenceContext = createContext<PresenceApi>(NOOP);
-
-function readPresences(awareness: Awareness): Presence[] {
-  const localId = awareness.clientID;
-  const result: Presence[] = [];
-  awareness.getStates().forEach((raw: unknown, clientId: number) => {
-    if (clientId === localId) return;
-    // Awareness is relayed verbatim by the server — never trust remote shapes.
-    const presence = parsePresence(clientId, raw);
-    if (presence) result.push(presence);
-  });
-  return result;
-}
+const EMPTY_PRESENCES: Presence[] = [];
+const noopSubscribe = (): (() => void) => () => {};
+const emptyRemote = (): Presence[] => EMPTY_PRESENCES;
+const noEditor = (): undefined => undefined;
 
 export function PresenceProvider({
   connection,
@@ -52,29 +26,54 @@ export function PresenceProvider({
   connection: BoardConnection;
   children: ReactNode;
 }) {
-  const awareness = connection.provider.awareness;
-  const [remote, setRemote] = useState<Presence[]>([]);
-
-  useEffect(() => {
-    const update = () => setRemote(readPresences(awareness));
-    update();
-    awareness.on("change", update);
-    return () => awareness.off("change", update);
-  }, [awareness]);
-
-  const api = useMemo<PresenceApi>(
-    () => ({
-      remote,
-      editorOf: (cardId) => remote.find((p) => p.editingCardId === cardId),
-      setEditing: (cardId) => awareness.setLocalStateField("editingCardId", cardId),
-      setCursor: (position) => awareness.setLocalStateField("cursor", position),
-    }),
-    [remote, awareness],
-  );
-
-  return <PresenceContext.Provider value={api}>{children}</PresenceContext.Provider>;
+  // Construction is pure: the store only attaches to awareness while it has
+  // subscribers, so no effect-based teardown is needed here.
+  const store = useMemo(() => new PresenceStore(connection.awareness), [connection]);
+  return <PresenceContext.Provider value={store}>{children}</PresenceContext.Provider>;
 }
 
-export function usePresence(): PresenceApi {
-  return useContext(PresenceContext);
+/** Every remote presence, updated on each awareness tick (cursor moves). */
+export function useRemotePresences(): Presence[] {
+  const store = useContext(PresenceContext);
+  return useSyncExternalStore(
+    store?.subscribe ?? noopSubscribe,
+    store?.getRemote ?? emptyRemote,
+    emptyRemote,
+  );
+}
+
+/** Who is here — reference-stable until someone joins, leaves or renames. */
+export function useRoster(): Presence[] {
+  const store = useContext(PresenceContext);
+  return useSyncExternalStore(
+    store?.subscribe ?? noopSubscribe,
+    store?.getRoster ?? emptyRemote,
+    emptyRemote,
+  );
+}
+
+/** The remote user editing this card, re-rendering only when that changes. */
+export function useCardEditor(cardId: string): Presence | undefined {
+  const store = useContext(PresenceContext);
+  const getSnapshot = useCallback(
+    () => store?.getEditors().get(cardId),
+    [store, cardId],
+  );
+  return useSyncExternalStore(store?.subscribe ?? noopSubscribe, getSnapshot, noEditor);
+}
+
+export interface PresenceActions {
+  setCursor: (cursor: CursorPosition | null) => void;
+  setEditing: (cardId: string | null) => void;
+}
+
+const NOOP_ACTIONS: PresenceActions = { setCursor: () => {}, setEditing: () => {} };
+
+/** Stable action handles — never cause re-renders. */
+export function usePresenceActions(): PresenceActions {
+  const store = useContext(PresenceContext);
+  return useMemo(
+    () => (store ? { setCursor: store.setCursor, setEditing: store.setEditing } : NOOP_ACTIONS),
+    [store],
+  );
 }

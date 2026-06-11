@@ -12,7 +12,7 @@ import {
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useBoard, useBoardStore } from "@/lib/board-context";
-import { usePresence } from "@/lib/presence";
+import { usePresenceActions } from "@/lib/presence";
 import { Column } from "./Column";
 import { AddColumnForm } from "./AddColumnForm";
 import { LiveCursors } from "./LiveCursors";
@@ -22,7 +22,8 @@ const CURSOR_THROTTLE_MS = 40;
 export function Board() {
   const board = useBoard();
   const store = useBoardStore();
-  const { setCursor } = usePresence();
+  // Stable action handle: cursor broadcasts never re-render the board.
+  const { setCursor } = usePresenceActions();
   const columns = board.columns;
 
   const boardRef = useRef<HTMLDivElement>(null);

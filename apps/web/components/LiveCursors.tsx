@@ -1,14 +1,15 @@
 "use client";
 
-import { usePresence } from "@/lib/presence";
+import { useRemotePresences } from "@/lib/presence";
 
 /**
  * Remote cursors, positioned in board-content coordinates. Rendered inside the
  * scrolling board content so they track the same card/column as the user who
- * owns them, regardless of each viewer's scroll position.
+ * owns them, regardless of each viewer's scroll position. This is the only
+ * component that subscribes to the per-tick presence snapshot.
  */
 export function LiveCursors() {
-  const { remote } = usePresence();
+  const remote = useRemotePresences();
 
   return (
     <div className="cursors" aria-hidden="true">
