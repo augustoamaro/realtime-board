@@ -4,7 +4,6 @@ import type {
   MoveCardInput,
   MoveColumnInput,
 } from "./board-store";
-import { firstOrder } from "./ordering";
 import { compareByOrder, placeOrder, type Ordered } from "./placement";
 import { assembleBoard } from "./snapshot";
 import type { Board, Card, Column } from "./types";
@@ -37,7 +36,7 @@ export class InMemoryBoardStore implements BoardStore {
 
   addColumn(title: string): string {
     const id = crypto.randomUUID();
-    this.columns.set(id, { id, title, order: this.nextColumnOrder() });
+    this.columns.set(id, { id, title, order: placeOrder(this.sortedColumns(), {}) });
     this.commit();
     return id;
   }
@@ -76,7 +75,7 @@ export class InMemoryBoardStore implements BoardStore {
       id,
       columnId: input.columnId,
       text: input.text,
-      order: this.nextCardOrder(input.columnId),
+      order: placeOrder(this.sortedCards(input.columnId), {}),
       createdAt: this.now(),
     });
     this.commit();
@@ -107,16 +106,6 @@ export class InMemoryBoardStore implements BoardStore {
     });
     this.cards.set(card.id, { ...card, columnId: input.toColumnId, order });
     this.commit();
-  }
-
-  private nextColumnOrder(): string {
-    const columns = this.sortedColumns();
-    return placeOrder(columns, {});
-  }
-
-  private nextCardOrder(columnId: string): string {
-    const cards = this.sortedCards(columnId);
-    return cards.length === 0 ? firstOrder() : placeOrder(cards, {});
   }
 
   private sortedColumns(): Ordered[] {

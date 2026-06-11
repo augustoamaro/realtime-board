@@ -2,7 +2,6 @@ import * as Y from "yjs";
 import {
   assembleBoard,
   compareByOrder,
-  firstOrder,
   placeOrder,
   type AddCardInput,
   type Board,
@@ -90,8 +89,7 @@ export class YjsBoardStore implements BoardStore {
   addCard(input: AddCardInput): string | null {
     if (!this.columns.has(input.columnId)) return null;
     const id = crypto.randomUUID();
-    const siblings = this.sortedCards(input.columnId);
-    const order = siblings.length === 0 ? firstOrder() : placeOrder(siblings, {});
+    const order = placeOrder(this.sortedCards(input.columnId), {});
     this.doc.transact(() => {
       this.cards.set(
         id,
