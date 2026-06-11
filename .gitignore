@@ -1,0 +1,14 @@
+node_modules/
+.next/
+dist/
+build/
+*.log
+.env
+.env.*
+!.env.example
+playwright-report/
+test-results/
+.turbo/
+coverage/
+*.tsbuildinfo
+leveldb-data/
