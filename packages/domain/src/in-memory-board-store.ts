@@ -69,8 +69,8 @@ export class InMemoryBoardStore implements BoardStore {
     this.commit();
   }
 
-  addCard(input: AddCardInput): string {
-    if (!this.columns.has(input.columnId)) return "";
+  addCard(input: AddCardInput): string | null {
+    if (!this.columns.has(input.columnId)) return null;
     const id = crypto.randomUUID();
     this.cards.set(id, {
       id,

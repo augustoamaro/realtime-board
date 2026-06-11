@@ -86,8 +86,8 @@ export class YjsBoardStore implements BoardStore {
     this.doc.transact(() => target.set("order", order));
   }
 
-  addCard(input: AddCardInput): string {
-    if (!this.columns.has(input.columnId)) return "";
+  addCard(input: AddCardInput): string | null {
+    if (!this.columns.has(input.columnId)) return null;
     const id = crypto.randomUUID();
     const siblings = this.sortedCards(input.columnId);
     const order = siblings.length === 0 ? firstOrder() : placeOrder(siblings, {});

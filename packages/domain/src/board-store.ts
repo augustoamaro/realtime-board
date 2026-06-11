@@ -38,7 +38,8 @@ export interface BoardStore {
   removeColumn(columnId: string): void;
   moveColumn(input: MoveColumnInput): void;
 
-  addCard(input: AddCardInput): string;
+  /** Returns the new card id, or null if the target column does not exist. */
+  addCard(input: AddCardInput): string | null;
   editCard(cardId: string, text: string): void;
   removeCard(cardId: string): void;
   moveCard(input: MoveCardInput): void;

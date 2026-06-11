@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import type { BoardStore } from "./board-store";
+import type { AddCardInput, BoardStore } from "./board-store";
 import type { Board } from "./types";
 
 /**
@@ -19,6 +19,12 @@ export function boardStoreContract(makeStore: () => BoardStore): void {
     column(store.getSnapshot(), columnId)?.cards.map((c) => c.text) ?? [];
   const cardIds = (store: BoardStore, columnId: string) =>
     column(store.getSnapshot(), columnId)?.cards.map((c) => c.id) ?? [];
+  /** addCard against a column known to exist — narrows the nullable id. */
+  const mustAddCard = (store: BoardStore, input: AddCardInput): string => {
+    const id = store.addCard(input);
+    expect(id).not.toBeNull();
+    return id as string;
+  };
 
   describe("BoardStore contract", () => {
     it("starts empty", () => {
@@ -73,7 +79,7 @@ export function boardStoreContract(makeStore: () => BoardStore): void {
     it("edits a card's text", () => {
       const store = makeStore();
       const col = store.addColumn("To Do");
-      const id = store.addCard({ columnId: col, text: "draft" });
+      const id = mustAddCard(store, { columnId: col, text: "draft" });
       store.editCard(id, "final");
       expect(texts(store, col)).toEqual(["final"]);
     });
@@ -81,7 +87,7 @@ export function boardStoreContract(makeStore: () => BoardStore): void {
     it("removes a card", () => {
       const store = makeStore();
       const col = store.addColumn("To Do");
-      const a = store.addCard({ columnId: col, text: "a" });
+      const a = mustAddCard(store, { columnId: col, text: "a" });
       store.addCard({ columnId: col, text: "b" });
       store.removeCard(a);
       expect(texts(store, col)).toEqual(["b"]);
@@ -91,7 +97,7 @@ export function boardStoreContract(makeStore: () => BoardStore): void {
       const store = makeStore();
       const todo = store.addColumn("To Do");
       const doing = store.addColumn("Doing");
-      const card = store.addCard({ columnId: todo, text: "task" });
+      const card = mustAddCard(store, { columnId: todo, text: "task" });
       store.addCard({ columnId: doing, text: "existing" });
       store.moveCard({ cardId: card, toColumnId: doing });
       expect(texts(store, todo)).toEqual([]);
@@ -102,8 +108,8 @@ export function boardStoreContract(makeStore: () => BoardStore): void {
       const store = makeStore();
       const todo = store.addColumn("To Do");
       const doing = store.addColumn("Doing");
-      const moved = store.addCard({ columnId: todo, text: "moved" });
-      const first = store.addCard({ columnId: doing, text: "x" });
+      const moved = mustAddCard(store, { columnId: todo, text: "moved" });
+      const first = mustAddCard(store, { columnId: doing, text: "x" });
       store.addCard({ columnId: doing, text: "y" });
       store.moveCard({ cardId: moved, toColumnId: doing, afterCardId: first });
       expect(texts(store, doing)).toEqual(["x", "moved", "y"]);
@@ -112,9 +118,9 @@ export function boardStoreContract(makeStore: () => BoardStore): void {
     it("reorders a card within its own column", () => {
       const store = makeStore();
       const col = store.addColumn("To Do");
-      const a = store.addCard({ columnId: col, text: "a" });
+      const a = mustAddCard(store, { columnId: col, text: "a" });
       store.addCard({ columnId: col, text: "b" });
-      const c = store.addCard({ columnId: col, text: "c" });
+      const c = mustAddCard(store, { columnId: col, text: "c" });
       store.moveCard({ cardId: c, toColumnId: col, beforeCardId: a });
       expect(texts(store, col)).toEqual(["c", "a", "b"]);
     });
@@ -123,7 +129,7 @@ export function boardStoreContract(makeStore: () => BoardStore): void {
       const store = makeStore();
       const todo = store.addColumn("To Do");
       const doing = store.addColumn("Doing");
-      const id = store.addCard({ columnId: todo, text: "task" });
+      const id = mustAddCard(store, { columnId: todo, text: "task" });
       store.moveCard({ cardId: id, toColumnId: doing });
       expect(cardIds(store, doing)).toEqual([id]);
     });
@@ -145,6 +151,12 @@ export function boardStoreContract(makeStore: () => BoardStore): void {
       expect(() => store.editCard("nope", "x")).not.toThrow();
       expect(() => store.removeCard("nope")).not.toThrow();
       expect(() => store.moveCard({ cardId: "nope", toColumnId: "nope" })).not.toThrow();
+    });
+
+    it("returns null and adds nothing when the target column does not exist", () => {
+      const store = makeStore();
+      expect(store.addCard({ columnId: "ghost", text: "lost" })).toBeNull();
+      expect(store.getSnapshot()).toEqual({ columns: [] });
     });
   });
 }

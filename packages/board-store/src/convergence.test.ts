@@ -34,7 +34,7 @@ describe("CRDT convergence", () => {
     const peerA = new YjsBoardStore(da);
     const todo = peerA.addColumn("To Do");
     const doing = peerA.addColumn("Doing");
-    const card = peerA.addCard({ columnId: todo, text: "x" });
+    const card = peerA.addCard({ columnId: todo, text: "x" })!;
     sync(da, db);
     const peerB = new YjsBoardStore(db);
 
@@ -54,8 +54,8 @@ describe("CRDT convergence", () => {
     const db = new Y.Doc();
     const peerA = new YjsBoardStore(da);
     const col = peerA.addColumn("To Do");
-    const c1 = peerA.addCard({ columnId: col, text: "one" });
-    const c2 = peerA.addCard({ columnId: col, text: "two" });
+    const c1 = peerA.addCard({ columnId: col, text: "one" })!;
+    const c2 = peerA.addCard({ columnId: col, text: "two" })!;
     sync(da, db);
     const peerB = new YjsBoardStore(db);
 
