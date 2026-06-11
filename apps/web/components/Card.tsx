@@ -73,10 +73,24 @@ export function Card({ card }: { card: CardModel }) {
         transition,
         ...(remoteEditor ? { boxShadow: `0 0 0 2px ${remoteEditor.color}` } : {}),
       }}
-      {...attributes}
-      {...listeners}
-      aria-roledescription="Draggable card"
     >
+      <button
+        type="button"
+        className="card__grip"
+        aria-label={`Drag card: ${card.text}`}
+        {...attributes}
+        {...listeners}
+      >
+        <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true">
+          <circle cx="2.5" cy="3" r="1.3" fill="currentColor" />
+          <circle cx="7.5" cy="3" r="1.3" fill="currentColor" />
+          <circle cx="2.5" cy="8" r="1.3" fill="currentColor" />
+          <circle cx="7.5" cy="8" r="1.3" fill="currentColor" />
+          <circle cx="2.5" cy="13" r="1.3" fill="currentColor" />
+          <circle cx="7.5" cy="13" r="1.3" fill="currentColor" />
+        </svg>
+      </button>
+
       <button
         type="button"
         className="card__open"
@@ -86,6 +100,7 @@ export function Card({ card }: { card: CardModel }) {
       >
         {card.text}
       </button>
+
       <button
         type="button"
         className="card__delete"
@@ -94,6 +109,7 @@ export function Card({ card }: { card: CardModel }) {
       >
         ×
       </button>
+
       {remoteEditor && (
         <span
           className="card__editing-tag"

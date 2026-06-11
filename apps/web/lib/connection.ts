@@ -54,6 +54,16 @@ export function createBoardConnection(roomId: string): BoardConnection {
   provider.on("status", onStatus);
   provider.on("sync", onSync);
 
+  // The browser knows about connectivity changes immediately, whereas the
+  // websocket only notices a dropped link after its reconnect timeout. Reflect
+  // it right away so "Offline" appears the moment the network goes down.
+  const onWindowOffline = () => setStatus("offline");
+  const onWindowOnline = () => setStatus("connecting");
+  if (typeof window !== "undefined") {
+    window.addEventListener("offline", onWindowOffline);
+    window.addEventListener("online", onWindowOnline);
+  }
+
   return {
     store,
     doc,
@@ -66,6 +76,10 @@ export function createBoardConnection(roomId: string): BoardConnection {
     destroy: () => {
       provider.off("status", onStatus);
       provider.off("sync", onSync);
+      if (typeof window !== "undefined") {
+        window.removeEventListener("offline", onWindowOffline);
+        window.removeEventListener("online", onWindowOnline);
+      }
       provider.destroy();
       void indexeddb.destroy();
       doc.destroy();

@@ -61,14 +61,15 @@ body {
   background-position: -1px -1px;
 }
 
-/* fine grain overlay for tactile paper feel */
+/* fine grain texture on the paper — sits BEHIND content so it never blends
+   foreground text (which would hurt contrast); only visible on the canvas */
 body::after {
   content: "";
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: -1;
   pointer-events: none;
-  opacity: 0.04;
+  opacity: 0.06;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
@@ -221,7 +222,6 @@ textarea {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  animation: fade 0.4s ease both;
 }
 
 .board-loading {
@@ -332,11 +332,15 @@ textarea {
 }
 
 .status--online {
-  color: #15803d;
+  color: #0a5a26;
 }
 
 .status--connecting .status__dot {
-  background: #d97706;
+  background: #b45309;
+}
+
+.status--connecting {
+  color: #8a4a00;
 }
 
 .status--offline .status__dot {
@@ -344,7 +348,7 @@ textarea {
 }
 
 .status--offline {
-  color: #92400e;
+  color: #8a3d00;
 }
 
 .share {
@@ -533,8 +537,8 @@ textarea {
 .card {
   position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 4px;
+  align-items: stretch;
+  gap: 2px;
   padding: 2px;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -548,6 +552,39 @@ textarea {
 
 .card:hover {
   border-color: var(--line-strong);
+}
+
+.card__grip {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  padding: 0;
+  color: var(--ink-faint);
+  background: transparent;
+  border: none;
+  border-radius: 8px 4px 4px 8px;
+  cursor: grab;
+  opacity: 0.35;
+  touch-action: none;
+  transition:
+    opacity 0.12s ease,
+    background 0.12s ease,
+    color 0.12s ease;
+}
+
+.card:hover .card__grip,
+.card__grip:focus-visible {
+  opacity: 1;
+}
+
+.card__grip:hover {
+  background: var(--surface-2);
+  color: var(--ink-soft);
+}
+
+.card__grip:active {
+  cursor: grabbing;
 }
 
 .card[data-dragging] {
@@ -762,15 +799,6 @@ textarea {
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
   }
 }
 
