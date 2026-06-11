@@ -1,0 +1,11 @@
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/leveldb-data
+**/playwright-report
+**/test-results
+**/.turbo
+.git
+*.log
+**/*.tsbuildinfo

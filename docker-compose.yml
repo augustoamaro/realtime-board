@@ -1,0 +1,41 @@
+services:
+  sync:
+    build:
+      context: .
+      dockerfile: apps/sync/Dockerfile
+    environment:
+      PORT: "1234"
+      LEVELDB_DIR: /data/leveldb
+    volumes:
+      - sync-data:/data
+    ports:
+      - "1234:1234"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:1234/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # The browser connects to the sync server on the host-mapped port.
+        NEXT_PUBLIC_SYNC_URL: ws://localhost:1234
+    environment:
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+    ports:
+      - "3000:3000"
+    depends_on:
+      sync:
+        condition: service_healthy
+
+volumes:
+  sync-data:
