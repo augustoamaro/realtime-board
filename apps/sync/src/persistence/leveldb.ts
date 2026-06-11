@@ -21,7 +21,11 @@ export class LeveldbDocPersistence implements DocPersistence {
     // Capture anything already in the live doc, then stream future updates.
     await this.ldb.storeUpdate(room, Y.encodeStateAsUpdate(doc));
     doc.on("update", (update: Uint8Array) => {
-      void this.ldb.storeUpdate(room, update);
+      // A failed write must never crash the process (unhandled rejection):
+      // log it and keep serving the room from memory.
+      this.ldb.storeUpdate(room, update).catch((error: unknown) => {
+        console.error(`[persistence] failed to store update for room "${room}":`, error);
+      });
     });
   }
 

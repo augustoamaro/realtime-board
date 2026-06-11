@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import * as Y from "yjs";
 import WebSocket from "ws";
 import * as encoding from "lib0/encoding";
@@ -100,6 +100,30 @@ describe("sync server", () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("ok");
 
+    await server.close();
+  });
+
+  it("keeps serving a room in-memory when persistence fails to load", async () => {
+    const failing = {
+      bindRoom: () => Promise.reject(new Error("disk on fire")),
+      destroy: () => Promise.resolve(),
+    };
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    const server = createSyncServer(failing);
+    const port = await server.listen(0);
+
+    const a = connect(port, "failroom123");
+    const b = connect(port, "failroom123");
+    await Promise.all([whenOpen(a.ws), whenOpen(b.ws)]);
+    await delay(50);
+
+    a.doc.getMap<string>("cards").set("c1", "still works");
+    await waitFor(() => b.doc.getMap<string>("cards").get("c1") === "still works");
+
+    expect(errorLog).toHaveBeenCalled();
+    errorLog.mockRestore();
+    a.ws.close();
+    b.ws.close();
     await server.close();
   });
 

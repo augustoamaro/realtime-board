@@ -28,7 +28,16 @@ export function createSyncServer(persistence: DocPersistence): SyncServer {
     if (!room) {
       room = (async () => {
         const created = new Room(name);
-        await persistence.bindRoom(name, created.doc);
+        try {
+          await persistence.bindRoom(name, created.doc);
+        } catch (error) {
+          // Spec promise: a persistence failure degrades durability, it never
+          // takes the room down — keep serving from memory.
+          console.error(
+            `[persistence] failed to load room "${name}", serving in-memory:`,
+            error,
+          );
+        }
         return created;
       })();
       rooms.set(name, room);
