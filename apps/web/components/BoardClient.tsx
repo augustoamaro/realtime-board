@@ -2,9 +2,11 @@
 
 import { BoardProvider } from "@/lib/board-context";
 import { useBoardConnection, useConnectionStatus } from "@/lib/use-connection";
+import { PresenceProvider } from "@/lib/presence";
 import type { BoardConnection } from "@/lib/connection";
 import { Board } from "./Board";
 import { ConnectionStatus } from "./ConnectionStatus";
+import { PresenceBar } from "./PresenceBar";
 import { ShareLink } from "./ShareLink";
 
 export function BoardClient({ roomId }: { roomId: string }) {
@@ -16,7 +18,9 @@ export function BoardClient({ roomId }: { roomId: string }) {
 
   return (
     <BoardProvider store={connection.store}>
-      <BoardShell connection={connection} roomId={roomId} />
+      <PresenceProvider connection={connection}>
+        <BoardShell connection={connection} roomId={roomId} />
+      </PresenceProvider>
     </BoardProvider>
   );
 }
@@ -35,6 +39,7 @@ function BoardShell({
       <header className="app__header">
         <span className="app__brand">Coboard</span>
         <div className="app__header-right">
+          <PresenceBar />
           <ConnectionStatus status={status} />
           <ShareLink roomId={roomId} />
         </div>
