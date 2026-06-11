@@ -55,10 +55,7 @@ export function useRoster(): Presence[] {
 /** The remote user editing this card, re-rendering only when that changes. */
 export function useCardEditor(cardId: string): Presence | undefined {
   const store = useContext(PresenceContext);
-  const getSnapshot = useCallback(
-    () => store?.getEditors().get(cardId),
-    [store, cardId],
-  );
+  const getSnapshot = useCallback(() => store?.getEditors().get(cardId), [store, cardId]);
   return useSyncExternalStore(store?.subscribe ?? noopSubscribe, getSnapshot, noEditor);
 }
 
@@ -73,7 +70,8 @@ const NOOP_ACTIONS: PresenceActions = { setCursor: () => {}, setEditing: () => {
 export function usePresenceActions(): PresenceActions {
   const store = useContext(PresenceContext);
   return useMemo(
-    () => (store ? { setCursor: store.setCursor, setEditing: store.setEditing } : NOOP_ACTIONS),
+    () =>
+      store ? { setCursor: store.setCursor, setEditing: store.setEditing } : NOOP_ACTIONS,
     [store],
   );
 }

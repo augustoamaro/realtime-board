@@ -102,11 +102,7 @@ export function Column({
         </button>
       </header>
 
-      <div
-        ref={setNodeRef}
-        className="column__cards"
-        data-over={isOver || undefined}
-      >
+      <div ref={setNodeRef} className="column__cards" data-over={isOver || undefined}>
         <SortableContext
           items={column.cards.map((card) => card.id)}
           strategy={verticalListSortingStrategy}

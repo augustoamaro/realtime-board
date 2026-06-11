@@ -25,8 +25,8 @@ export default function Home() {
         <p className="landing__kicker">Realtime · Offline-first · No sign-up</p>
         <h1 className="landing__title">Coboard</h1>
         <p className="landing__tagline">
-          A realtime, offline-first kanban board. Share the link and edit
-          together — no sign-up.
+          A realtime, offline-first kanban board. Share the link and edit together — no
+          sign-up.
         </p>
 
         <button type="button" className="landing__create" onClick={createBoard}>

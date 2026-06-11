@@ -13,8 +13,7 @@ import type { Board } from "./types";
  * same suite proves the in-memory and CRDT stores behave identically.
  */
 export function boardStoreContract(makeStore: () => BoardStore): void {
-  const column = (board: Board, id: string) =>
-    board.columns.find((c) => c.id === id);
+  const column = (board: Board, id: string) => board.columns.find((c) => c.id === id);
   const texts = (store: BoardStore, columnId: string) =>
     column(store.getSnapshot(), columnId)?.cards.map((c) => c.text) ?? [];
   const cardIds = (store: BoardStore, columnId: string) =>

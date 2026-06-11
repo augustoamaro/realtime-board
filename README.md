@@ -25,7 +25,7 @@ is, and which card they're editing.
 - **Durable** — each room is persisted server-side (LevelDB); boards outlive restarts.
 - **Accessible** — keyboard-operable throughout, including card drag and column
   reordering; audited with axe in CI.
-- **Anonymous** — the URL *is* the board. No accounts, zero friction.
+- **Anonymous** — the URL _is_ the board. No accounts, zero friction.
 
 ## Architecture
 
@@ -55,10 +55,10 @@ A few decisions worth calling out:
 
 - **One contract, two stores.** The domain defines a `BoardStore` interface and a
   pure `InMemoryBoardStore`. The CRDT-backed `YjsBoardStore` implements the same
-  interface and is verified against the *same* test suite — so "the CRDT behaves
+  interface and is verified against the _same_ test suite — so "the CRDT behaves
   like the model" is a checked invariant, and the UI never depends on Yjs.
 - **Fractional indexing for order.** Cards and columns carry a sortable string key,
-  and moves generate a key *between* neighbours. This sidesteps the duplicate/lost
+  and moves generate a key _between_ neighbours. This sidesteps the duplicate/lost
   item anomalies of moving elements inside a CRDT list. Convergence tests cover
   concurrent inserts and concurrent moves of the same card.
 - **A persistence port.** The sync server depends on a `DocPersistence` interface;
@@ -70,14 +70,14 @@ The full design rationale lives in
 
 ## Tech stack
 
-| Area | Choice |
-|------|--------|
-| Language | TypeScript (strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) |
-| CRDT | Yjs · y-websocket · y-indexeddb · y-protocols |
-| Frontend | Next.js (App Router) · React 19 · @dnd-kit |
-| Sync server | Node · `ws` · y-leveldb |
-| Tests | Vitest (unit + integration) · Playwright (E2E) · axe (a11y) |
-| Tooling | pnpm workspaces · ESLint · Prettier · Docker · GitHub Actions |
+| Area        | Choice                                                                        |
+| ----------- | ----------------------------------------------------------------------------- |
+| Language    | TypeScript (strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) |
+| CRDT        | Yjs · y-websocket · y-indexeddb · y-protocols                                 |
+| Frontend    | Next.js (App Router) · React 19 · @dnd-kit                                    |
+| Sync server | Node · `ws` · y-leveldb                                                       |
+| Tests       | Vitest (unit + integration) · Playwright (E2E) · axe (a11y)                   |
+| Tooling     | pnpm workspaces · ESLint · Prettier · Docker · GitHub Actions                 |
 
 ## Run it
 

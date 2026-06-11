@@ -48,6 +48,7 @@ Each file has one responsibility; files that change together live together.
 ## Task 0: Monorepo scaffold & tooling
 
 **Files:**
+
 - Create: `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `.prettierrc.json`, `eslint.config.mjs`, `vitest.workspace.ts`, `.nvmrc`
 
 - [ ] **Step 1: Root `package.json`**
@@ -135,12 +136,14 @@ git add -A && git commit -m "chore: scaffold pnpm monorepo with strict TS, eslin
 **Responsibility:** URL-safe room ids, the awareness/presence payload type, and the user color palette. Pure, dependency-free.
 
 **Files:**
+
 - Create: `packages/protocol/package.json`, `packages/protocol/tsconfig.json`, `packages/protocol/src/{index,room,colors,presence}.ts`
 - Test: `packages/protocol/src/room.test.ts`, `colors.test.ts`
 
 - [ ] **Step 1: Package manifest & tsconfig**
 
 `packages/protocol/package.json`:
+
 ```json
 {
   "name": "@board/protocol",
@@ -152,7 +155,9 @@ git add -A && git commit -m "chore: scaffold pnpm monorepo with strict TS, eslin
   "devDependencies": { "typescript": "^5.6.0" }
 }
 ```
+
 `packages/protocol/tsconfig.json`:
+
 ```json
 { "extends": "../../tsconfig.base.json", "include": ["src"] }
 ```
@@ -208,8 +213,14 @@ export function isValidRoomId(id: string): boolean {
 ```ts
 // src/colors.ts
 export const USER_COLORS = [
-  "#ef4444", "#f59e0b", "#10b981", "#3b82f6",
-  "#8b5cf6", "#ec4899", "#14b8a6", "#f97316",
+  "#ef4444",
+  "#f59e0b",
+  "#10b981",
+  "#3b82f6",
+  "#8b5cf6",
+  "#ec4899",
+  "#14b8a6",
+  "#f97316",
 ] as const;
 
 export function pickColor(seed: string): string {
@@ -231,6 +242,7 @@ export interface Presence {
   editingCardId?: string;
 }
 ```
+
 ```ts
 // src/index.ts
 export * from "./room";
@@ -247,6 +259,7 @@ export * from "./presence";
 **Responsibility:** Pure model, fractional ordering helper, and the `BoardStore` port.
 
 **Files:**
+
 - Create: `packages/domain/package.json`, `tsconfig.json`, `src/{types,ordering,board-store,index}.ts`
 - Test: `src/ordering.test.ts`
 
@@ -259,7 +272,7 @@ export interface Card {
   readonly id: string;
   readonly columnId: string;
   readonly text: string;
-  readonly order: string;      // fractional index key
+  readonly order: string; // fractional index key
   readonly createdAt: number;
 }
 export interface Column {
@@ -327,12 +340,15 @@ export function orderBetween(before: string | null, after: string | null): strin
 ```ts
 import type { Board } from "./types";
 
-export interface AddCardInput { columnId: string; text: string; }
+export interface AddCardInput {
+  columnId: string;
+  text: string;
+}
 export interface MoveCardInput {
   cardId: string;
   toColumnId: string;
   beforeCardId?: string | undefined; // card it should land before (within target column)
-  afterCardId?: string | undefined;  // card it should land after
+  afterCardId?: string | undefined; // card it should land after
 }
 
 /** Port: a transport-agnostic kanban board the UI drives and observes. */
@@ -340,12 +356,12 @@ export interface BoardStore {
   getSnapshot(): Board;
   subscribe(listener: () => void): () => void;
 
-  addColumn(title: string): string;          // returns new column id
+  addColumn(title: string): string; // returns new column id
   renameColumn(columnId: string, title: string): void;
   removeColumn(columnId: string): void;
   moveColumn(columnId: string, beforeColumnId?: string, afterColumnId?: string): void;
 
-  addCard(input: AddCardInput): string;       // returns new card id
+  addCard(input: AddCardInput): string; // returns new card id
   editCard(cardId: string, text: string): void;
   removeCard(cardId: string): void;
   moveCard(input: MoveCardInput): void;
@@ -361,6 +377,7 @@ export interface BoardStore {
 **Responsibility:** A pure `InMemoryBoardStore` implementing the port (reference behaviour + a fast test double), and a reusable `boardStoreContract(makeStore)` Vitest suite that any implementation must satisfy.
 
 **Files:**
+
 - Create: `src/in-memory-board-store.ts`, `src/board-store-contract.ts`
 - Test: `src/in-memory-board-store.test.ts`
 
@@ -372,7 +389,10 @@ import type { BoardStore } from "./board-store";
 
 export function boardStoreContract(makeStore: () => BoardStore): void {
   const ids = (s: BoardStore, col: string) =>
-    s.getSnapshot().columns.find((c) => c.id === col)?.cards.map((c) => c.text) ?? [];
+    s
+      .getSnapshot()
+      .columns.find((c) => c.id === col)
+      ?.cards.map((c) => c.text) ?? [];
 
   describe("BoardStore contract", () => {
     it("adds columns in order", () => {
@@ -439,6 +459,7 @@ boardStoreContract(() => new InMemoryBoardStore());
 **Responsibility:** `YjsBoardStore` implements the port over a `Y.Doc`. The only Yjs-importing package. Must pass the same contract suite **and** dedicated convergence tests.
 
 **Files:**
+
 - Create: `packages/board-store/package.json`, `tsconfig.json`, `src/{yjs-board-store,yjs-keys,index}.ts`
 - Test: `src/yjs-board-store.test.ts`, `src/convergence.test.ts`
 
@@ -467,26 +488,32 @@ function sync(a: Y.Doc, b: Y.Doc) {
 
 describe("CRDT convergence", () => {
   it("two peers editing concurrently converge to the same board", () => {
-    const da = new Y.Doc(); const db = new Y.Doc();
-    const A = new YjsBoardStore(da); const col = A.addColumn("To Do");
+    const da = new Y.Doc();
+    const db = new Y.Doc();
+    const A = new YjsBoardStore(da);
+    const col = A.addColumn("To Do");
     sync(da, db);
     const B = new YjsBoardStore(db);
 
-    A.addCard({ columnId: col, text: "from A" });   // concurrent...
-    B.addCard({ columnId: col, text: "from B" });   // ...edits
+    A.addCard({ columnId: col, text: "from A" }); // concurrent...
+    B.addCard({ columnId: col, text: "from B" }); // ...edits
     sync(da, db);
 
     const snapA = JSON.stringify(A.getSnapshot());
     const snapB = JSON.stringify(B.getSnapshot());
     expect(snapA).toEqual(snapB);
-    const texts = A.getSnapshot().columns[0]!.cards.map((c) => c.text).sort();
+    const texts = A.getSnapshot()
+      .columns[0]!.cards.map((c) => c.text)
+      .sort();
     expect(texts).toEqual(["from A", "from B"]);
   });
 
   it("concurrent moves of the same card converge without duplication", () => {
-    const da = new Y.Doc(); const db = new Y.Doc();
+    const da = new Y.Doc();
+    const db = new Y.Doc();
     const A = new YjsBoardStore(da);
-    const todo = A.addColumn("To Do"); const doing = A.addColumn("Doing");
+    const todo = A.addColumn("To Do");
+    const doing = A.addColumn("Doing");
     const card = A.addCard({ columnId: todo, text: "x" });
     sync(da, db);
     const B = new YjsBoardStore(db);
@@ -496,7 +523,7 @@ describe("CRDT convergence", () => {
     sync(da, db);
 
     const all = A.getSnapshot().columns.flatMap((c) => c.cards);
-    expect(all).toHaveLength(1);                 // no duplication
+    expect(all).toHaveLength(1); // no duplication
     expect(JSON.stringify(A.getSnapshot())).toEqual(JSON.stringify(B.getSnapshot()));
   });
 });
@@ -515,6 +542,7 @@ describe("CRDT convergence", () => {
 **Responsibility:** Relay Yjs sync + awareness per room; persist each room's doc to LevelDB; expose `/healthz`.
 
 **Files:**
+
 - Create: `apps/sync/package.json`, `tsconfig.json`, `src/{index,server,room}.ts`, `src/persistence/{port,leveldb}.ts`
 - Test: `src/server.test.ts` (integration with two `ws` clients), `src/persistence/leveldb.test.ts`
 
@@ -546,6 +574,7 @@ export interface DocPersistence {
 ## Task 6: `apps/web` — Next.js scaffold + create/join landing
 
 **Files:**
+
 - Create: `apps/web/package.json`, `next.config.mjs`, `tsconfig.json`, `app/{layout,page,globals.css}`, `app/b/[roomId]/page.tsx`, `lib/identity.ts`
 - Test: `app/page.test.tsx` (landing renders + "create board" links to a valid room)
 
@@ -562,6 +591,7 @@ export interface DocPersistence {
 ## Task 7: `apps/web` — realtime wiring (connection + hooks + status)
 
 **Files:**
+
 - Create: `lib/connection.ts`, `lib/use-board.ts`, `components/ConnectionStatus.tsx`
 - Test: `lib/connection.test.ts` (wiring builds a store; status transitions), `components/ConnectionStatus.test.tsx`
 
@@ -578,6 +608,7 @@ export interface DocPersistence {
 ## Task 8: `apps/web` — board UI (Board/Column/Card/forms) + design pass
 
 **Files:**
+
 - Create: `components/{Board,Column,Card,AddCardForm,AddColumnForm}.tsx`
 - Test: `components/{Card,AddCardForm}.test.tsx`
 
@@ -592,6 +623,7 @@ export interface DocPersistence {
 ## Task 9: `apps/web` — accessible drag-and-drop (dnd-kit)
 
 **Files:** Modify `Board.tsx`, `Column.tsx`, `Card.tsx`; add `lib/dnd.ts` (sensor + collision config).
+
 - [ ] **Step 1:** Add `@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities`. Wrap `Board` in `DndContext` with `PointerSensor` + `KeyboardSensor`; columns/cards `useSortable`.
 - [ ] **Step 2:** On drag end, translate the result into `store.moveCard(...)` / `store.moveColumn(...)` using the neighbour ids for before/after.
 - [ ] **Step 3:** Ensure keyboard drag works (Space to pick up, arrows to move, Space to drop) with screen-reader announcements (dnd-kit `announcements`). Manual + e2e covered later.
@@ -602,6 +634,7 @@ export interface DocPersistence {
 ## Task 10: `apps/web` — presence bar + live cursors
 
 **Files:** Create `components/{PresenceBar,LiveCursors}.tsx`; add `lib/use-awareness.ts`.
+
 - [ ] **Step 1:** `use-awareness.ts` subscribes to awareness `change`, returns the list of remote `Presence`. On pointer move, throttle-publish local cursor; on card edit focus, publish `editingCardId`.
 - [ ] **Step 2:** `PresenceBar` renders colored avatar initials of present users. `LiveCursors` renders an absolutely-positioned colored cursor + name per remote user with a cursor.
 - [ ] **Step 3:** Card shows a colored outline when another user has it as `editingCardId`.
@@ -612,6 +645,7 @@ export interface DocPersistence {
 ## Task 11: E2E (Playwright)
 
 **Files:** Create `apps/web/playwright.config.ts`, `apps/web/e2e/{multiplayer,offline,a11y-keyboard}.spec.ts`. Config starts `sync` + `web` via `webServer`.
+
 - [ ] **Step 1: `multiplayer.spec.ts`** — two browser contexts open the same `/b/<id>`; context A adds a card "hello"; assert it appears in context B; B moves it to another column; assert in A.
 - [ ] **Step 2: `offline.spec.ts`** — context goes offline (`context.setOffline(true)`), adds a card, goes online; assert the card persists and a second context sees it (merge).
 - [ ] **Step 3: `a11y-keyboard.spec.ts`** — focus a card, keyboard-drag it to the next column, assert it moved. Optional: `@axe-core/playwright` scan with no critical violations.
@@ -622,6 +656,7 @@ export interface DocPersistence {
 ## Task 12: Docker Compose
 
 **Files:** Create `apps/sync/Dockerfile`, `apps/web/Dockerfile`, `docker-compose.yml`, `.dockerignore`.
+
 - [ ] **Step 1:** Multi-stage Dockerfiles (pnpm install → build → slim runtime). `sync` exposes its port + a named volume for `LEVELDB_DIR`. `web` built with `NEXT_PUBLIC_SYNC_URL` pointing at the sync service.
 - [ ] **Step 2:** `docker-compose.yml` wires `web` ↔ `sync`, healthchecks on `/healthz`, the leveldb volume.
 - [ ] **Step 3:** Verify `docker compose up` from a clean state serves a working board. Commit: `build: docker compose for web + sync with durable volume`.
@@ -631,6 +666,7 @@ export interface DocPersistence {
 ## Task 13: CI (GitHub Actions)
 
 **Files:** Create `.github/workflows/ci.yml`.
+
 - [ ] **Step 1:** Jobs: install (pnpm, cache) → `typecheck` → `lint` → `test` (unit) → `e2e` (Playwright, install browsers, build, run). Run on push + PR.
 - [ ] **Step 2:** Add the status badge to README. Commit: `ci: typecheck, lint, unit and e2e on push and PR`.
 
@@ -639,6 +675,7 @@ export interface DocPersistence {
 ## Task 14: README, secrets scan, release polish
 
 **Files:** Create `README.md`, `.env.example`; update root status in workspace dashboard.
+
 - [ ] **Step 1:** Production-grade README: what it is, a GIF/screenshot capture, architecture diagram + decisions (link the spec), how to run (`docker compose up` + local dev), testing, the CI badge.
 - [ ] **Step 2:** Secrets scan (`git log -p | rg -i 'secret|password|api[_-]?key|BEGIN .*PRIVATE'`, check no `.env` committed). Ensure only `.env.example` is tracked.
 - [ ] **Step 3:** Update `~/Projects/lab/README.md` status cell for project #1 to 🚧/🟢 as appropriate. Final commit: `docs: production README and run instructions`.
@@ -650,4 +687,7 @@ export interface DocPersistence {
 - **Spec coverage:** CRDT (T2–4), anonymous rooms (T1,6), offline-first (T7 indexeddb + T11), presence/cursors (T10), durable persistence (T5), a11y DnD (T9,11), strict TS (T0), tests in CI (T11,13), Docker (T12), README/secrets (T14). All spec sections map to tasks.
 - **Placeholder scan:** No TBD/TODO; tricky logic (ordering, contract, convergence, server) has concrete code; UI tasks have concrete component contracts and test scenarios.
 - **Type consistency:** `BoardStore` method names (`addCard`/`moveCard`/`addColumn`/`moveColumn`…) are identical across port (T2), in-memory (T3), Yjs (T4), and UI usage (T8–10). `Presence` shape consistent across protocol (T1) and awareness (T7,10).
+
+```
+
 ```

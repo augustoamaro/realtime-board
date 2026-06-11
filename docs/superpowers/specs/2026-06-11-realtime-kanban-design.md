@@ -20,6 +20,7 @@ WebSockets, accessibility, and an end-to-end test that proves real multiplayer.
 ## 2. Goals & non-goals
 
 ### Goals
+
 - Conflict-free concurrent editing of a kanban board (columns + cards) via Yjs CRDT.
 - Anonymous, shareable rooms: the URL **is** the board. Zero-friction demo.
 - Offline-first: edit while disconnected, merge automatically on reconnect.
@@ -30,8 +31,9 @@ WebSockets, accessibility, and an end-to-end test that proves real multiplayer.
   Compose from a fresh clone, secrets scan, polished README with a capture/demo.
 
 ### Non-goals (YAGNI)
+
 - User accounts / authentication (anonymous rooms only — identity boundary is left
-  clean so auth *could* be added later, but it is not built).
+  clean so auth _could_ be added later, but it is not built).
 - Retro-board mode, voting, timers (kanban only).
 - Multiple boards per user, dashboards, search.
 - Mobile-native apps (responsive web is enough).
@@ -59,14 +61,15 @@ realtime-board/                      (pnpm monorepo)
 ### Layers
 
 **1. Domain (`packages/domain`)** — pure TypeScript, no Yjs, no React, no I/O.
+
 - Entities: `Card { id, text, columnId, order, createdAt }`,
   `Column { id, title, order }`, `Board { columns: Column[], cards: Card[] }` (read
   model assembled for the UI).
-- Operations are pure functions describing *intent*, not mutation of Yjs:
+- Operations are pure functions describing _intent_, not mutation of Yjs:
   `addColumn`, `renameColumn`, `removeColumn`, `reorderColumn`,
   `addCard`, `editCard`, `removeCard`, `moveCard(cardId, toColumnId, beforeId?, afterId?)`.
 - **Ordering: fractional indexing.** Each card/column carries a string `order` key.
-  Insert/move computes a key *between* two neighbors. This avoids the duplicate/loss
+  Insert/move computes a key _between_ two neighbors. This avoids the duplicate/loss
   anomalies of moving items within an ordered CRDT list, and is the well-known robust
   pattern for Yjs kanban ordering. Implemented with the `fractional-indexing` library
   (battle-tested) wrapped behind a tiny domain helper so the dependency is swappable.
@@ -77,16 +80,18 @@ realtime-board/                      (pnpm monorepo)
   contract; infrastructure implements it.
 
 **2. CRDT adapter (`packages/board-store`)** — depends on `domain` + Yjs.
+
 - `YjsBoardStore implements BoardStore` (the port from `domain`): backed by a `Y.Doc`.
   Storage shape:
   - `cards: Y.Map<cardId, Y.Map<{ text, columnId, order, createdAt }>>`
   - `columns: Y.Map<columnId, Y.Map<{ title, order }>>`
-  Deep observation rebuilds an immutable `Board` snapshot for `useSyncExternalStore`.
-  **This is the only module that imports Yjs.**
+    Deep observation rebuilds an immutable `Board` snapshot for `useSyncExternalStore`.
+    **This is the only module that imports Yjs.**
 - Because Yjs runs in Node, the store and convergence are fully unit-testable
   (two `Y.Doc`s + apply updates both ways → assert identical snapshots).
 
 **3. UI (`apps/web`)** — Next.js App Router, strict TS.
+
 - Routes:
   - `/` — create-or-join: generates a room id, links to `/b/[roomId]`.
   - `/b/[roomId]` — the board (client component tree).
@@ -104,6 +109,7 @@ realtime-board/                      (pnpm monorepo)
   syncs in the background.
 
 **4. Sync server (`apps/sync`)** — Node, strict TS, `ws` + `y-protocols`.
+
 - A typed WebSocket handler implementing the Yjs **sync** protocol + **awareness**
   (presence) relay. `roomId` (from the WS URL path) selects/creates a `Room`.
 - `DocPersistence` port: `load(room): Promise<Uint8Array | null>` /
@@ -113,6 +119,7 @@ realtime-board/                      (pnpm monorepo)
 - Health endpoint (`GET /healthz`) for Docker/CI readiness.
 
 **5. Shared protocol (`packages/protocol`)**
+
 - Presence/awareness payload type `{ clientId, name, color, cursor?, editingCardId? }`.
 - Room id generation + validation (URL-safe, collision-resistant), color palette.
 

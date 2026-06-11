@@ -17,16 +17,7 @@ const ADJECTIVES = [
   "Brave",
   "Mellow",
 ];
-const ANIMALS = [
-  "Otter",
-  "Falcon",
-  "Lynx",
-  "Heron",
-  "Bison",
-  "Marten",
-  "Tapir",
-  "Ibex",
-];
+const ANIMALS = ["Otter", "Falcon", "Lynx", "Heron", "Bison", "Marten", "Tapir", "Ibex"];
 
 function randomName(): string {
   const adjective = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];

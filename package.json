@@ -2,7 +2,9 @@
   "name": "realtime-board",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "packageManager": "pnpm@10.33.4",
   "scripts": {
     "build": "pnpm -r build",
@@ -14,7 +16,10 @@
     "test:watch": "vitest"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild", "leveldown"]
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "leveldown"
+    ]
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

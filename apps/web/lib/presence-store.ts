@@ -78,9 +78,7 @@ export class PresenceStore {
     remote.sort((a, b) => a.clientId - b.clientId);
     this.remote = remote;
 
-    const rosterKey = remote
-      .map((p) => `${p.clientId}:${p.name}:${p.color}`)
-      .join("|");
+    const rosterKey = remote.map((p) => `${p.clientId}:${p.name}:${p.color}`).join("|");
     if (rosterKey !== this.rosterKey) {
       this.rosterKey = rosterKey;
       this.roster = remote;

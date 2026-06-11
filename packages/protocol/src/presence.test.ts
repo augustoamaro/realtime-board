@@ -30,16 +30,24 @@ describe("parsePresence", () => {
 
   it("drops a malformed cursor but keeps the presence", () => {
     const base = { user: { name: "A", color: "#fff" } };
-    expect(parsePresence(1, { ...base, cursor: { x: "10", y: 2 } })?.cursor).toBeUndefined();
-    expect(parsePresence(1, { ...base, cursor: { x: Infinity, y: 2 } })?.cursor).toBeUndefined();
+    expect(
+      parsePresence(1, { ...base, cursor: { x: "10", y: 2 } })?.cursor,
+    ).toBeUndefined();
+    expect(
+      parsePresence(1, { ...base, cursor: { x: Infinity, y: 2 } })?.cursor,
+    ).toBeUndefined();
     expect(parsePresence(1, { ...base, cursor: null })?.cursor).toBeUndefined();
     expect(parsePresence(1, { ...base })?.name).toBe("A");
   });
 
   it("drops a non-string editingCardId but keeps the presence", () => {
     const base = { user: { name: "A", color: "#fff" } };
-    expect(parsePresence(1, { ...base, editingCardId: 9 })?.editingCardId).toBeUndefined();
-    expect(parsePresence(1, { ...base, editingCardId: null })?.editingCardId).toBeUndefined();
+    expect(
+      parsePresence(1, { ...base, editingCardId: 9 })?.editingCardId,
+    ).toBeUndefined();
+    expect(
+      parsePresence(1, { ...base, editingCardId: null })?.editingCardId,
+    ).toBeUndefined();
   });
 
   it("truncates absurdly long names", () => {

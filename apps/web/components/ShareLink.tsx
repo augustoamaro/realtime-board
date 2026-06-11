@@ -7,8 +7,7 @@ export function ShareLink({ roomId }: { roomId: string }) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
-    const url =
-      typeof window === "undefined" ? boardPath(roomId) : window.location.href;
+    const url = typeof window === "undefined" ? boardPath(roomId) : window.location.href;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
