@@ -6,8 +6,7 @@ Project-specific notes for AI coding agents. Workspace-level rules live in
 ## What this is
 
 A realtime, offline-first collaborative kanban board (Yjs CRDT). pnpm monorepo,
-strict TypeScript, clean architecture. See `README.md` for the overview and
-`docs/superpowers/specs/2026-06-11-realtime-kanban-design.md` for the design.
+strict TypeScript, clean architecture. See `README.md` for the overview and design.
 
 ## Layout
 

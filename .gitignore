@@ -12,3 +12,6 @@ test-results/
 coverage/
 *.tsbuildinfo
 leveldb-data/
+
+# Internal design-process artifacts — keep local, never publish
+docs/superpowers/

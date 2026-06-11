@@ -72,9 +72,6 @@ A few decisions worth calling out:
   and keyboard); for the rarer column move, explicit ◀/▶ buttons are simpler and
   natively accessible — an a11y-first trade-off rather than nested sortables.
 
-The full design rationale lives in
-[`docs/superpowers/specs/2026-06-11-realtime-kanban-design.md`](docs/superpowers/specs/2026-06-11-realtime-kanban-design.md).
-
 ## Tech stack
 
 | Area        | Choice                                                                        |
