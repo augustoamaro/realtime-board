@@ -63,33 +63,60 @@ export function createSyncServer(persistence: DocPersistence): SyncServer {
       return;
     }
     wss.handleUpgrade(req, socket, head, (conn) => {
-      void onConnection(conn, name);
+      onConnection(conn, name);
     });
   });
 
-  async function onConnection(conn: WebSocket, name: string): Promise<void> {
+  function onConnection(conn: WebSocket, name: string): void {
     conn.binaryType = "arraybuffer";
-    const room = await getRoom(name);
-    room.addConn(conn);
-    conn.on("message", (data: RawData) => onMessage(conn, room, toUint8Array(data)));
-    conn.on("close", () => room.removeConn(conn));
 
-    // Begin the sync handshake and send the current presence snapshot.
-    const syncEncoder = encoding.createEncoder();
-    encoding.writeVarUint(syncEncoder, MESSAGE_SYNC);
-    writeSyncStep1(syncEncoder, room.doc);
-    send(conn, encoding.toUint8Array(syncEncoder));
+    // The client starts the sync handshake immediately on open, possibly while
+    // the room is still loading from persistence. `ws` does not buffer frames
+    // without a listener, so attach handlers synchronously and queue anything
+    // that arrives before the room is ready.
+    const pending: Uint8Array[] = [];
+    let room: Room | null = null;
+    let closed = false;
 
-    const states = room.awareness.getStates();
-    if (states.size > 0) {
-      const awarenessEncoder = encoding.createEncoder();
-      encoding.writeVarUint(awarenessEncoder, MESSAGE_AWARENESS);
-      encoding.writeVarUint8Array(
-        awarenessEncoder,
-        encodeAwarenessUpdate(room.awareness, [...states.keys()]),
-      );
-      send(conn, encoding.toUint8Array(awarenessEncoder));
-    }
+    conn.on("message", (data: RawData) => {
+      const message = toUint8Array(data);
+      if (room) onMessage(conn, room, message);
+      else pending.push(message);
+    });
+    conn.on("close", () => {
+      closed = true;
+      room?.removeConn(conn);
+    });
+
+    getRoom(name)
+      .then((joined) => {
+        if (closed) return;
+        room = joined;
+        joined.addConn(conn);
+
+        // Begin the sync handshake and send the current presence snapshot.
+        const syncEncoder = encoding.createEncoder();
+        encoding.writeVarUint(syncEncoder, MESSAGE_SYNC);
+        writeSyncStep1(syncEncoder, joined.doc);
+        send(conn, encoding.toUint8Array(syncEncoder));
+
+        const states = joined.awareness.getStates();
+        if (states.size > 0) {
+          const awarenessEncoder = encoding.createEncoder();
+          encoding.writeVarUint(awarenessEncoder, MESSAGE_AWARENESS);
+          encoding.writeVarUint8Array(
+            awarenessEncoder,
+            encodeAwarenessUpdate(joined.awareness, [...states.keys()]),
+          );
+          send(conn, encoding.toUint8Array(awarenessEncoder));
+        }
+
+        for (const message of pending.splice(0)) onMessage(conn, joined, message);
+      })
+      .catch((error: unknown) => {
+        console.error(`[server] failed to join room "${name}":`, error);
+        conn.close();
+      });
   }
 
   function onMessage(conn: WebSocket, room: Room, message: Uint8Array): void {

@@ -103,6 +103,32 @@ describe("sync server", () => {
     await server.close();
   });
 
+  it("delivers existing state to a client that syncs while the room is still loading", async () => {
+    const persistence = new MemoryDocPersistence();
+    // Seed the room through the persistence port, as if written on a prior run.
+    const seedDoc = new Y.Doc();
+    await persistence.bindRoom("slowroom111", seedDoc);
+    seedDoc.getMap<string>("cards").set("c1", "seeded");
+
+    // Slow load: the client's SyncStep1 arrives while bindRoom is in flight.
+    const slow = {
+      bindRoom: async (room: string, doc: Y.Doc) => {
+        await delay(150);
+        return persistence.bindRoom(room, doc);
+      },
+      destroy: () => persistence.destroy(),
+    };
+    const server = createSyncServer(slow);
+    const port = await server.listen(0);
+
+    const client = connect(port, "slowroom111"); // sends SyncStep1 on open
+    await whenOpen(client.ws);
+    await waitFor(() => client.doc.getMap<string>("cards").get("c1") === "seeded", 3000);
+
+    client.ws.close();
+    await server.close();
+  });
+
   it("keeps serving a room in-memory when persistence fails to load", async () => {
     const failing = {
       bindRoom: () => Promise.reject(new Error("disk on fire")),
