@@ -153,6 +153,32 @@ describe("sync server", () => {
     await server.close();
   });
 
+  it("evicts a room when its last connection leaves and rehydrates it on return", async () => {
+    const persistence = new MemoryDocPersistence();
+    const server = createSyncServer(persistence);
+    const port = await server.listen(0);
+
+    const first = connect(port, "evictroom11");
+    await whenOpen(first.ws);
+    await delay(50);
+    first.doc.getMap<string>("cards").set("c1", "survives eviction");
+    await waitFor(() => server.roomCount() === 1);
+    await delay(50); // let the update reach the room doc and persistence
+
+    first.ws.close();
+    await waitFor(() => server.roomCount() === 0);
+
+    // A returning visitor gets the state back from persistence.
+    const second = connect(port, "evictroom11");
+    await whenOpen(second.ws);
+    await waitFor(
+      () => second.doc.getMap<string>("cards").get("c1") === "survives eviction",
+    );
+
+    second.ws.close();
+    await server.close();
+  });
+
   it("rejects an upgrade with an invalid room id", async () => {
     const server = createSyncServer(new MemoryDocPersistence());
     const port = await server.listen(0);

@@ -12,6 +12,8 @@ import type { DocPersistence } from "./persistence/port";
 export interface SyncServer {
   /** Start listening; resolves with the actual port (useful with port 0). */
   listen(port: number): Promise<number>;
+  /** Number of rooms currently held in memory (observability/tests). */
+  roomCount(): number;
   close(): Promise<void>;
 }
 
@@ -85,12 +87,15 @@ export function createSyncServer(persistence: DocPersistence): SyncServer {
     });
     conn.on("close", () => {
       closed = true;
-      room?.removeConn(conn);
+      if (room) leave(name, room, conn);
     });
 
-    getRoom(name)
+    joinRoom(name)
       .then((joined) => {
-        if (closed) return;
+        if (closed) {
+          leave(name, joined, conn);
+          return;
+        }
         room = joined;
         joined.addConn(conn);
 
@@ -119,6 +124,27 @@ export function createSyncServer(persistence: DocPersistence): SyncServer {
       });
   }
 
+  /**
+   * Resolve the room, retrying if it lost a race with eviction (the last
+   * connection left while we were awaiting the load). Eviction removes the map
+   * entry before destroying, so the retry always builds a fresh room.
+   */
+  async function joinRoom(name: string): Promise<Room> {
+    for (;;) {
+      const joined = await getRoom(name);
+      if (!joined.destroyed) return joined;
+    }
+  }
+
+  /** Drop the connection; destroy and evict the room once it empties. */
+  function leave(name: string, room: Room, conn: WebSocket): void {
+    room.removeConn(conn);
+    if (room.isEmpty && !room.destroyed) {
+      rooms.delete(name);
+      room.destroy();
+    }
+  }
+
   function onMessage(conn: WebSocket, room: Room, message: Uint8Array): void {
     const decoder = decoding.createDecoder(message);
     const type = decoding.readVarUint(decoder);
@@ -141,9 +167,18 @@ export function createSyncServer(persistence: DocPersistence): SyncServer {
         });
       });
     },
+    roomCount() {
+      return rooms.size;
+    },
     close() {
       return new Promise((resolve, reject) => {
         wss.close();
+        for (const pending of rooms.values()) {
+          void pending.then((joined) => {
+            if (!joined.destroyed) joined.destroy();
+          });
+        }
+        rooms.clear();
         httpServer.close((err) => (err ? reject(err) : resolve()));
       });
     },

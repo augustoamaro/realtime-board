@@ -47,7 +47,11 @@ export class Room {
     return this.conns.size === 0;
   }
 
+  /** True once destroyed; joiners holding a stale reference must re-resolve. */
+  destroyed = false;
+
   destroy(): void {
+    this.destroyed = true;
     this.awareness.destroy();
     this.doc.destroy();
   }
