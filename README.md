@@ -39,9 +39,9 @@ realtime-board/                      pnpm monorepo · strict TypeScript
 │   ├── domain/        Pure core — model, fractional ordering, the BoardStore
 │   │                  port, an in-memory reference store, and a shared
 │   │                  behavioural contract suite. No Yjs, no React, no I/O.
-│   ├── board-store/   The Yjs CRDT adapter — the ONLY place Yjs is imported.
-│   │                  Passes the same contract as the in-memory store, plus
-│   │                  dedicated convergence tests.
+│   ├── board-store/   The Yjs CRDT adapter — the only place Yjs is used as
+│   │                  the board's data model. Passes the same contract as the
+│   │                  in-memory store, plus dedicated convergence tests.
 │   └── protocol/      Room ids, presence/awareness types, colour palette.
 ├── apps/
 │   ├── sync/          Node WebSocket server: Yjs sync + awareness relay, with a
@@ -64,6 +64,13 @@ A few decisions worth calling out:
 - **A persistence port.** The sync server depends on a `DocPersistence` interface;
   LevelDB is the injected implementation (no separate database container). Swapping
   in Postgres later is a new adapter, not a rewrite.
+- **Yjs stays behind boundaries.** The domain and every React component see only
+  the `BoardStore` port; transport wiring (`apps/web/lib/connection.ts`) and the
+  sync server are the infrastructure edges that touch Yjs directly, and the UI
+  consumes presence through a validated, protocol-owned schema.
+- **Columns reorder via buttons, not drag.** Cards get full dnd-kit drag (mouse
+  and keyboard); for the rarer column move, explicit ◀/▶ buttons are simpler and
+  natively accessible — an a11y-first trade-off rather than nested sortables.
 
 The full design rationale lives in
 [`docs/superpowers/specs/2026-06-11-realtime-kanban-design.md`](docs/superpowers/specs/2026-06-11-realtime-kanban-design.md).
@@ -122,8 +129,8 @@ What the tests prove:
 - **Sync server** — two clients in a room exchange updates; rooms stay isolated;
   documents reload from LevelDB after a restart.
 - **End-to-end** — two browser contexts collaborate live; an offline edit merges
-  once the connection returns; the board has no serious axe violations and columns
-  reorder with the keyboard alone.
+  once the connection returns; the board has no serious axe violations; and both
+  card drag and column reorder work with the keyboard alone.
 
 ## Accessibility
 
@@ -131,6 +138,30 @@ Cards expose a focusable drag handle (dnd-kit's keyboard sensor: pick up, arrow,
 drop) and columns reorder via keyboard-operable controls. Inline editing, deletion,
 and creation are all keyboard-reachable, status changes are announced via
 `aria-live`, and a populated board passes an axe scan in CI.
+
+## Limitations & threat model
+
+Deliberate scope decisions, documented so they read as judgment rather than
+oversight:
+
+- **Anonymous, unauthenticated rooms.** Anyone with the URL can read and write.
+  Room ids carry ~52 bits of entropy (unguessable in practice), but the URL _is_
+  the credential — auth is an explicit non-goal for this project.
+- **Durability guarantees.** Every update is streamed to LevelDB as it arrives.
+  If a write fails (disk full, IO error), the server logs and keeps serving the
+  room from memory — availability is chosen over durability for a collaborative
+  board; the room re-persists on the next successful write.
+- **Single sync node.** Rooms live on one server (and are evicted from memory
+  when empty). Multi-node routing would slot in behind the same persistence
+  port, but is out of scope.
+- **Unbounded document growth.** Yjs documents retain history; very long-lived,
+  high-churn boards grow. Compaction/snapshotting is a known follow-up.
+- **Full snapshot rebuild per change.** The UI read model is reassembled
+  (O(n log n)) on each transaction rather than patched incrementally — measured
+  comfortably fast at realistic board sizes, and exactly once per transaction.
+- **Relayed presence is validated, not authenticated.** The server relays
+  awareness payloads verbatim (capped at 1 MiB per frame); clients validate
+  every remote payload through the protocol schema before rendering.
 
 ## License
 

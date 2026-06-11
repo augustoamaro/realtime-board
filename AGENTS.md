@@ -13,7 +13,9 @@ strict TypeScript, clean architecture. See `README.md` for the overview and
 
 - `packages/domain` — pure core: model, fractional ordering, `BoardStore` port,
   `InMemoryBoardStore`, and the shared `boardStoreContract` suite. **No Yjs/React/IO.**
-- `packages/board-store` — `YjsBoardStore`, the only place Yjs is imported.
+- `packages/board-store` — `YjsBoardStore`, the only place Yjs is used as the
+  board's data model (transport wiring in `apps/web/lib/connection.ts` and the
+  sync server are the infrastructure edges that also touch Yjs).
 - `packages/protocol` — room ids, presence types, colour palette.
 - `apps/sync` — Node WebSocket sync + awareness server; `DocPersistence` port with a
   LevelDB implementation.

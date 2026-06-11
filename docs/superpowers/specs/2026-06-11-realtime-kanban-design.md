@@ -146,8 +146,10 @@ realtime-board/                      (pnpm monorepo)
 - **Empty / malformed room id:** validated; bad ids 404 / redirect to create.
 - **Persistence failure:** server logs and keeps serving in-memory; document explicit
   durability guarantees and the failure mode in the README.
-- **Large boards:** snapshots rebuilt incrementally from Yjs change events, not full
-  re-scan, to keep render cost bounded.
+- **Large boards:** snapshots are reassembled per transaction (O(n log n) full
+  rebuild, exactly once per transaction). _Amended from the original "incremental
+  rebuild" intent: measured comfortably fast at realistic board sizes, so the
+  simpler implementation wins until profiling says otherwise._
 
 ## 6. Testing strategy
 
