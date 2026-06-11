@@ -1,10 +1,5 @@
+import { compareByOrder } from "./placement";
 import type { Board, Card, Column, ColumnWithCards } from "./types";
-
-function byOrder(a: { order: string }, b: { order: string }): number {
-  if (a.order < b.order) return -1;
-  if (a.order > b.order) return 1;
-  return 0;
-}
 
 /**
  * Assemble the immutable {@link Board} read model from flat column and card
@@ -24,8 +19,8 @@ export function assembleBoard(
   }
 
   const result: ColumnWithCards[] = [];
-  for (const column of [...columns].sort(byOrder)) {
-    const columnCards = (cardsByColumn.get(column.id) ?? []).sort(byOrder);
+  for (const column of [...columns].sort(compareByOrder)) {
+    const columnCards = (cardsByColumn.get(column.id) ?? []).sort(compareByOrder);
     result.push({ ...column, cards: columnCards });
   }
   return { columns: result };

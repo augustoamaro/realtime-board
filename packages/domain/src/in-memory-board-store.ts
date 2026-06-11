@@ -5,7 +5,7 @@ import type {
   MoveColumnInput,
 } from "./board-store";
 import { firstOrder } from "./ordering";
-import { placeOrder, type Ordered } from "./placement";
+import { compareByOrder, placeOrder, type Ordered } from "./placement";
 import { assembleBoard } from "./snapshot";
 import type { Board, Card, Column } from "./types";
 
@@ -120,13 +120,13 @@ export class InMemoryBoardStore implements BoardStore {
   }
 
   private sortedColumns(): Ordered[] {
-    return [...this.columns.values()].sort(compareOrder);
+    return [...this.columns.values()].sort(compareByOrder);
   }
 
   private sortedCards(columnId: string): Ordered[] {
     return [...this.cards.values()]
       .filter((c) => c.columnId === columnId)
-      .sort(compareOrder);
+      .sort(compareByOrder);
   }
 
   private now(): number {
@@ -141,10 +141,4 @@ export class InMemoryBoardStore implements BoardStore {
   private rebuild(): void {
     this.snapshot = assembleBoard([...this.columns.values()], [...this.cards.values()]);
   }
-}
-
-function compareOrder(a: Ordered, b: Ordered): number {
-  if (a.order < b.order) return -1;
-  if (a.order > b.order) return 1;
-  return 0;
 }
