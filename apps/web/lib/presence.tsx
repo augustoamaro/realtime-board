@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { CursorPosition, Presence } from "@board/protocol";
+import { parsePresence, type CursorPosition, type Presence } from "@board/protocol";
 import type { BoardConnection } from "./connection";
 
 type Awareness = BoardConnection["provider"]["awareness"];
@@ -33,26 +33,14 @@ const NOOP: PresenceApi = {
 
 const PresenceContext = createContext<PresenceApi>(NOOP);
 
-interface AwarenessState {
-  user?: { name?: string; color?: string };
-  cursor?: CursorPosition | null;
-  editingCardId?: string | null;
-}
-
 function readPresences(awareness: Awareness): Presence[] {
   const localId = awareness.clientID;
   const result: Presence[] = [];
-  awareness.getStates().forEach((raw: AwarenessState, clientId: number) => {
+  awareness.getStates().forEach((raw: unknown, clientId: number) => {
     if (clientId === localId) return;
-    const user = raw.user;
-    if (!user?.name || !user?.color) return;
-    result.push({
-      clientId,
-      name: user.name,
-      color: user.color,
-      ...(raw.cursor ? { cursor: raw.cursor } : {}),
-      ...(raw.editingCardId ? { editingCardId: raw.editingCardId } : {}),
-    });
+    // Awareness is relayed verbatim by the server — never trust remote shapes.
+    const presence = parsePresence(clientId, raw);
+    if (presence) result.push(presence);
   });
   return result;
 }
