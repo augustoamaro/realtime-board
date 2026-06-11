@@ -3,9 +3,14 @@ import { WebsocketProvider } from "y-websocket";
 import { IndexeddbPersistence } from "y-indexeddb";
 import { YjsBoardStore } from "@board/board-store";
 import type { BoardStore } from "@board/domain";
+import {
+  ConnectionStatusTracker,
+  type ConnectionStatus,
+  type ProviderStatus,
+} from "./connection-status";
 import { getIdentity } from "./identity";
 
-export type ConnectionStatus = "connecting" | "online" | "offline";
+export type { ConnectionStatus } from "./connection-status";
 
 export interface BoardConnection {
   readonly store: BoardStore;
@@ -37,47 +42,28 @@ export function createBoardConnection(roomId: string): BoardConnection {
 
   const store = new YjsBoardStore(doc);
 
-  const statusListeners = new Set<() => void>();
-  let status: ConnectionStatus = "connecting";
-  const setStatus = (next: ConnectionStatus) => {
-    if (next === status) return;
-    status = next;
-    for (const listener of statusListeners) listener();
-  };
-
-  const onStatus = (event: { status: "connecting" | "connected" | "disconnected" }) => {
-    setStatus(event.status === "connected" ? "online" : "offline");
-  };
-  const onSync = (synced: boolean) => {
-    if (synced) setStatus("online");
-  };
+  const tracker = new ConnectionStatusTracker();
+  const onStatus = (event: { status: ProviderStatus }) =>
+    tracker.onProviderStatus(event.status);
+  const onSync = (synced: boolean) => tracker.onSync(synced);
   provider.on("status", onStatus);
   provider.on("sync", onSync);
-
-  // The browser knows about connectivity changes immediately, whereas the
-  // websocket only notices a dropped link after its reconnect timeout. Reflect
-  // it right away so "Offline" appears the moment the network goes down.
-  const onWindowOffline = () => setStatus("offline");
-  const onWindowOnline = () => setStatus("connecting");
   if (typeof window !== "undefined") {
-    window.addEventListener("offline", onWindowOffline);
-    window.addEventListener("online", onWindowOnline);
+    window.addEventListener("offline", tracker.onBrowserOffline);
+    window.addEventListener("online", tracker.onBrowserOnline);
   }
 
   return {
     store,
     awareness: provider.awareness,
-    getStatus: () => status,
-    subscribeStatus: (listener) => {
-      statusListeners.add(listener);
-      return () => statusListeners.delete(listener);
-    },
+    getStatus: tracker.get,
+    subscribeStatus: tracker.subscribe,
     destroy: () => {
       provider.off("status", onStatus);
       provider.off("sync", onSync);
       if (typeof window !== "undefined") {
-        window.removeEventListener("offline", onWindowOffline);
-        window.removeEventListener("online", onWindowOnline);
+        window.removeEventListener("offline", tracker.onBrowserOffline);
+        window.removeEventListener("online", tracker.onBrowserOnline);
       }
       provider.destroy();
       void indexeddb.destroy();
